@@ -1,0 +1,57 @@
+# 🔮 Artful Archives API Clients - Auto-Generation
+# ✨ Regenerates Swift and Python clients when openapi.yaml changes
+
+name: Generate API Clients
+
+on:
+  push:
+    paths:
+      - 'openapi.yaml'
+    branches:
+      - main
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 🎨 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🦅 Generate Swift 6+ Client
+        run: |
+          echo "🔮 ✨ SWIFT CLIENT GENERATION AWAKENS!"
+          docker run --rm \
+            -v ${{ github.workspace }}:/local \
+            openapitools/openapi-generator-cli:v7.10.0 generate \
+            -i /local/openapi.yaml \
+            -g swift6 \
+            -o /local/generated/swift-client \
+            --additional-properties=projectName=ArtfulAPI,useSPMFileStructure=true,responseAs=AsyncAwait,swiftPackagePath=.,library=alamofire
+
+      - name: 🐍 Generate Python Pydantic Models
+        run: |
+          echo "🔮 ✨ PYTHON MODELS GENERATION AWAKENS!"
+          docker run --rm \
+            -v ${{ github.workspace }}:/local \
+            openapitools/openapi-generator-cli:v7.10.0 generate \
+            -i /local/openapi.yaml \
+            -g python-pydantic-v1 \
+            -o /local/generated/python-models \
+            --additional-properties=packageName=artful_api,projectName=artful-api-models,generateSourceCodeOnly=true
+
+      - name: 📦 Commit generated clients
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add generated/
+          git commit -m "🤖 chore: regenerate API clients from openapi.yaml" || echo "No changes to commit"
+          git push
+
+      - name: 🎉 Summary
+        run: |
+          echo "🎉 ✨ API CLIENTS MASTERPIECE COMPLETE!"
+          echo "📦 Generated:"
+          echo "   - Swift 6+ Package: generated/swift-client/"
+          echo "   - Python Models: generated/python-models/"

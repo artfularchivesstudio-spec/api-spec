@@ -1,0 +1,1044 @@
+# 🔮 Artful Archives API
+# ✨ The single source of truth for blog content, translations, and audio generation
+# — The Spellbinding Museum Director
+
+openapi: 3.1.0
+info:
+  title: Artful Archives API
+  version: 1.0.0
+  description: |
+    Unified backend API for Artful Archives - powering AI-generated blog content,
+    multilingual translations, and audio narration for artwork stories.
+    
+    🎨 Features:
+    - Image analysis with GPT-4 Vision
+    - Blog content generation with the "Spellbinding Museum Director" persona
+    - Multilingual translations (English, Spanish, Hindi, and more)
+    - Text-to-speech audio generation
+    - Content versioning and staleness detection
+  contact:
+    name: Artful Archives Team
+    url: https://artfularchives.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.artfularchives.com/api/v1
+    description: 🌐 Production (Python/FastAPI on VPS)
+  - url: http://localhost:8000/api/v1
+    description: 🐍 Local Python development
+  - url: http://localhost:8080/api/v1
+    description: 🦅 Local Swift/Vapor development
+
+tags:
+  - name: AI
+    description: 🤖 AI-powered content generation
+  - name: Posts
+    description: 📝 Blog post management
+  - name: Audio
+    description: 🎧 Audio narration generation
+  - name: Languages
+    description: 🌍 Supported languages
+
+paths:
+  # ═══════════════════════════════════════════════════════════════
+  # 🤖 AI ENDPOINTS
+  # ═══════════════════════════════════════════════════════════════
+  
+  /ai/analyze-image:
+    post:
+      operationId: analyzeImage
+      summary: 🎨 Analyze artwork image with AI
+      description: |
+        Uses GPT-4 Vision to analyze artwork and extract meaningful details
+        for blog content generation. Returns structured analysis with
+        suggested title and tags.
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageAnalysisRequest'
+      responses:
+        '200':
+          description: ✨ Analysis complete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageAnalysisResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /ai/generate-blog:
+    post:
+      operationId: generateBlogContent
+      summary: ✍️ Generate blog content from analysis
+      description: |
+        Generates rich blog content using the "Spellbinding Museum Director"
+        persona. Creates title, slug, excerpt, and full content in the
+        specified language.
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlogGenerationRequest'
+      responses:
+        '200':
+          description: 📜 Blog content generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /ai/translate:
+    post:
+      operationId: translateContent
+      summary: 🌐 Translate content to another language
+      description: |
+        Translates blog content to the target language while preserving
+        the Spellbinding Museum Director persona's voice.
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslationRequest'
+      responses:
+        '200':
+          description: 🌍 Translation complete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Translation'
+
+  # ═══════════════════════════════════════════════════════════════
+  # 📝 POSTS ENDPOINTS
+  # ═══════════════════════════════════════════════════════════════
+  
+  /posts:
+    get:
+      operationId: listPosts
+      summary: 📚 List all blog posts
+      tags: [Posts]
+      parameters:
+        - name: locale
+          in: query
+          description: Filter by translation language
+          schema:
+            $ref: '#/components/schemas/Locale'
+        - name: status
+          in: query
+          description: Filter by post status
+          schema:
+            $ref: '#/components/schemas/PostStatus'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: 📖 Posts retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BlogPost'
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+
+    post:
+      operationId: createPost
+      summary: ✨ Create a new blog post
+      tags: [Posts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: 🎉 Post created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPost'
+
+  /posts/from-image:
+    post:
+      operationId: createPostFromImage
+      summary: 🖼️ Create blog post from artwork image
+      description: |
+        One-shot endpoint that analyzes an image and creates a draft
+        blog post with English content. The post can then be reviewed,
+        edited, translated, and have audio generated.
+      tags: [Posts]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: The artwork image
+                context:
+                  type: string
+                  description: Optional context about the artwork
+              required: [image]
+      responses:
+        '201':
+          description: 🎨 Draft post created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPost'
+
+  /posts/{postId}:
+    get:
+      operationId: getPost
+      summary: 📄 Get a single blog post
+      tags: [Posts]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      responses:
+        '200':
+          description: Post retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPost'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      operationId: updatePost
+      summary: ✏️ Update a blog post
+      tags: [Posts]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePostRequest'
+      responses:
+        '200':
+          description: Post updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPost'
+
+    delete:
+      operationId: deletePost
+      summary: 🗑️ Delete a blog post
+      tags: [Posts]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      responses:
+        '204':
+          description: Post deleted
+
+  /posts/{postId}/approve-english:
+    post:
+      operationId: approveEnglish
+      summary: ✅ Approve English content
+      description: |
+        Marks the English content as approved and optionally triggers
+        automatic translation to other languages.
+      tags: [Posts]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                triggerTranslations:
+                  type: boolean
+                  default: true
+                  description: Auto-translate to configured languages
+                languages:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Locale'
+                  description: Specific languages to translate to
+      responses:
+        '200':
+          description: ✅ English approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogPost'
+
+  /posts/{postId}/translations:
+    get:
+      operationId: getTranslations
+      summary: 🌍 Get all translations for a post
+      tags: [Posts]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      responses:
+        '200':
+          description: Translations retrieved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Translation'
+
+    post:
+      operationId: generateTranslations
+      summary: 🌐 Generate translations
+      description: Translate content to specified languages
+      tags: [Posts]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                locales:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Locale'
+              required: [locales]
+      responses:
+        '202':
+          description: Translation started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  locales:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Locale'
+
+  /posts/{postId}/staleness:
+    get:
+      operationId: checkStaleness
+      summary: 🔍 Check staleness of translations and audio
+      description: |
+        Returns the revision status of all translations and audio assets.
+        Identifies which content needs regeneration due to updates.
+      tags: [Posts]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      responses:
+        '200':
+          description: Staleness report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StalenessReport'
+
+  # ═══════════════════════════════════════════════════════════════
+  # 🎧 AUDIO ENDPOINTS
+  # ═══════════════════════════════════════════════════════════════
+  
+  /posts/{postId}/audio:
+    get:
+      operationId: getAudioAssets
+      summary: 🎵 Get all audio assets for a post
+      tags: [Audio]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      responses:
+        '200':
+          description: Audio assets retrieved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AudioAsset'
+
+    post:
+      operationId: generateAudio
+      summary: 🎧 Generate audio narration
+      description: |
+        Generates audio narration for the blog post in specified languages.
+        Uses OpenAI TTS with the configured voice per language.
+      tags: [Audio]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AudioGenerationRequest'
+      responses:
+        '202':
+          description: 🎵 Audio generation started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioJob'
+
+  /posts/{postId}/audio/{locale}:
+    get:
+      operationId: getAudioByLocale
+      summary: 🔊 Get audio for specific language
+      tags: [Audio]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+        - name: locale
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Locale'
+      responses:
+        '200':
+          description: Audio asset retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioAsset'
+
+    delete:
+      operationId: deleteAudio
+      summary: 🗑️ Delete audio for specific language
+      tags: [Audio]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+        - name: locale
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Locale'
+      responses:
+        '204':
+          description: Audio deleted
+
+  /posts/{postId}/audio/{locale}/regenerate:
+    post:
+      operationId: regenerateAudio
+      summary: 🔄 Regenerate stale audio
+      description: |
+        Regenerates audio for a specific language, linking it to the
+        current content revision.
+      tags: [Audio]
+      parameters:
+        - $ref: '#/components/parameters/postId'
+        - name: locale
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Locale'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                voice:
+                  type: string
+                speed:
+                  type: number
+                  minimum: 0.5
+                  maximum: 2.0
+      responses:
+        '202':
+          description: Regeneration started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioJob'
+
+  /audio/jobs/{jobId}:
+    get:
+      operationId: getAudioJobStatus
+      summary: 📊 Get audio job status
+      tags: [Audio]
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioJob'
+
+  # ═══════════════════════════════════════════════════════════════
+  # 🌍 LANGUAGES ENDPOINTS
+  # ═══════════════════════════════════════════════════════════════
+  
+  /languages:
+    get:
+      operationId: listLanguages
+      summary: 🌐 List supported languages
+      tags: [Languages]
+      responses:
+        '200':
+          description: Languages retrieved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportedLanguage'
+
+    post:
+      operationId: addLanguage
+      summary: ➕ Add a new language (admin)
+      tags: [Languages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLanguageRequest'
+      responses:
+        '201':
+          description: Language added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportedLanguage'
+
+# ═══════════════════════════════════════════════════════════════════
+# COMPONENTS
+# ═══════════════════════════════════════════════════════════════════
+
+components:
+  # ─────────────────────────────────────────────────────────────────
+  # PARAMETERS
+  # ─────────────────────────────────────────────────────────────────
+  
+  parameters:
+    postId:
+      name: postId
+      in: path
+      required: true
+      description: Blog post ID
+      schema:
+        type: string
+        format: uuid
+
+  # ─────────────────────────────────────────────────────────────────
+  # SCHEMAS
+  # ─────────────────────────────────────────────────────────────────
+  
+  schemas:
+    # === Enums ===
+    
+    Locale:
+      type: string
+      enum: [en, es, hi, fr, de, zh, ja, ko, pt, ar]
+      description: Language code
+
+    PostStatus:
+      type: string
+      enum: [draft, pending_translation, pending_audio, published, archived]
+      description: Blog post status
+
+    WorkflowStage:
+      type: string
+      enum: [created, english_approved, translations_done, audio_done]
+      description: Content workflow stage
+
+    TranslationStatus:
+      type: string
+      enum: [pending, in_progress, completed, approved]
+
+    AudioStatus:
+      type: string
+      enum: [pending, processing, completed, failed]
+
+    AudioJobStatus:
+      type: string
+      enum: [queued, processing, completed, failed]
+
+    # === Request Schemas ===
+
+    ImageAnalysisRequest:
+      type: object
+      properties:
+        image:
+          type: string
+          format: binary
+          description: Artwork image file
+        context:
+          type: string
+          description: Optional context about the artwork
+          example: "This is my mom's latest watercolor painting of a sunset"
+      required: [image]
+
+    BlogGenerationRequest:
+      type: object
+      properties:
+        analysisId:
+          type: string
+          format: uuid
+          description: ID from previous image analysis
+        analysis:
+          type: string
+          description: Analysis text to generate content from
+        locale:
+          $ref: '#/components/schemas/Locale'
+          default: en
+      required: [analysis]
+
+    TranslationRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          description: Content to translate
+        fromLocale:
+          $ref: '#/components/schemas/Locale'
+        toLocale:
+          $ref: '#/components/schemas/Locale'
+      required: [content, fromLocale, toLocale]
+
+    CreatePostRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        excerpt:
+          type: string
+        locale:
+          $ref: '#/components/schemas/Locale'
+          default: en
+        featuredImageUrl:
+          type: string
+          format: uri
+        categoryId:
+          type: string
+          format: uuid
+        tagIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required: [title, content]
+
+    UpdatePostRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+        status:
+          $ref: '#/components/schemas/PostStatus'
+        workflowStage:
+          $ref: '#/components/schemas/WorkflowStage'
+        categoryId:
+          type: string
+          format: uuid
+        tagIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    AudioGenerationRequest:
+      type: object
+      properties:
+        locales:
+          type: array
+          items:
+            $ref: '#/components/schemas/Locale'
+          description: Languages to generate audio for
+        voice:
+          type: string
+          description: TTS voice ID (overrides language default)
+        speed:
+          type: number
+          minimum: 0.5
+          maximum: 2.0
+          default: 0.9
+          description: Speech speed
+        provider:
+          type: string
+          enum: [openai, elevenlabs]
+          default: openai
+      required: [locales]
+
+    CreateLanguageRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 10
+        name:
+          type: string
+        nativeName:
+          type: string
+        ttsConfig:
+          type: object
+          properties:
+            openai:
+              type: string
+            elevenlabs:
+              type: string
+      required: [code, name]
+
+    # === Response Schemas ===
+
+    ImageAnalysisResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        analysis:
+          type: string
+          description: Detailed artwork analysis
+        suggestedTitle:
+          type: string
+        suggestedSlug:
+          type: string
+        suggestedTags:
+          type: array
+          items:
+            type: string
+        imageUrl:
+          type: string
+          format: uri
+        createdAt:
+          type: string
+          format: date-time
+
+    BlogContent:
+      type: object
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+        excerpt:
+          type: string
+          description: Short description for previews
+        content:
+          type: string
+          description: Full blog content (rich text)
+        locale:
+          $ref: '#/components/schemas/Locale'
+
+    BlogPost:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        status:
+          $ref: '#/components/schemas/PostStatus'
+        workflowStage:
+          $ref: '#/components/schemas/WorkflowStage'
+        featuredImageUrl:
+          type: string
+          format: uri
+        translations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Translation'
+        audioAssets:
+          type: array
+          items:
+            $ref: '#/components/schemas/AudioAsset'
+        aiGenerated:
+          type: boolean
+        aiProvider:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Translation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        locale:
+          $ref: '#/components/schemas/Locale'
+        title:
+          type: string
+        excerpt:
+          type: string
+        content:
+          type: string
+        contentRevision:
+          type: integer
+          description: Version number of the content
+        contentHash:
+          type: string
+          description: SHA-256 hash for change detection
+        isPrimary:
+          type: boolean
+          description: True for the original (English) content
+        translationStatus:
+          $ref: '#/components/schemas/TranslationStatus'
+        translatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    AudioAsset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        locale:
+          $ref: '#/components/schemas/Locale'
+        audioUrl:
+          type: string
+          format: uri
+        storagePath:
+          type: string
+        duration:
+          type: integer
+          description: Duration in seconds
+        voice:
+          type: string
+        speed:
+          type: number
+        linkedRevision:
+          type: integer
+          description: Content revision this audio was generated from
+        linkedContentHash:
+          type: string
+        isStale:
+          type: boolean
+          description: True if content has changed since generation
+        status:
+          $ref: '#/components/schemas/AudioStatus'
+        generatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AudioJob:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        postId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/AudioJobStatus'
+        locales:
+          type: array
+          items:
+            $ref: '#/components/schemas/Locale'
+        completedLocales:
+          type: array
+          items:
+            $ref: '#/components/schemas/Locale'
+        failedLocales:
+          type: array
+          items:
+            $ref: '#/components/schemas/Locale'
+        errorMessage:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    StalenessReport:
+      type: object
+      properties:
+        postId:
+          type: string
+          format: uuid
+        translations:
+          type: array
+          items:
+            type: object
+            properties:
+              locale:
+                $ref: '#/components/schemas/Locale'
+              contentRevision:
+                type: integer
+              audioRevision:
+                type: integer
+                nullable: true
+              audioStatus:
+                type: string
+                enum: [current, stale, no_audio]
+              needsRegeneration:
+                type: boolean
+        summary:
+          type: object
+          properties:
+            totalTranslations:
+              type: integer
+            staleAudio:
+              type: integer
+            missingAudio:
+              type: integer
+            currentAudio:
+              type: integer
+
+    SupportedLanguage:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        nativeName:
+          type: string
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+        ttsConfig:
+          type: object
+          properties:
+            openai:
+              type: string
+              description: OpenAI TTS voice ID
+            elevenlabs:
+              type: string
+              description: ElevenLabs voice ID
+
+    # === Error Schemas ===
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+      required: [code, message]
+
+  # ─────────────────────────────────────────────────────────────────
+  # RESPONSES
+  # ─────────────────────────────────────────────────────────────────
+  
+  responses:
+    BadRequest:
+      description: 🌩️ Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: BAD_REQUEST
+            message: "Our digital muses couldn't understand that request"
+
+    Unauthorized:
+      description: 🔒 Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: UNAUTHORIZED
+            message: "The mystical gates require proper credentials"
+
+    NotFound:
+      description: 🔍 Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOT_FOUND
+            message: "This artifact has not yet been discovered"
+
+    ServerError:
+      description: 💥 Server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: INTERNAL_ERROR
+            message: "Our digital muses are taking a brief intermission"
+
+  # ─────────────────────────────────────────────────────────────────
+  # SECURITY
+  # ─────────────────────────────────────────────────────────────────
+  
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from Supabase Auth or API key
+
+security:
+  - bearerAuth: []
